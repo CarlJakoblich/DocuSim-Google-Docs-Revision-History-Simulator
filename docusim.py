@@ -6,6 +6,7 @@ from nltk.corpus import brown, words
 import traceback # For better error reporting
 import sys # To use exit()
 import datetime # For time formatting
+import argparse
 
 # --- NLTK Data Check and Download ---
 # (ensure_nltk_data function remains the same - included for completeness)
@@ -229,26 +230,26 @@ def type_sentence(sentence, keyboard, word_freq, burst_prob, burst_length_min, b
             if burst_end > i + 1: is_burst = True
             for j in range(i, burst_end):
                 if j > i: # Space within burst
-                     try: keyboard.press(pynput.keyboard.Key.space); keyboard.release(pynput.keyboard.Key.space)
-                     except Exception as e: print(f"\nERROR typing burst space: {e}")
-                     time.sleep(random.uniform(0.015, 0.06) * typing_speed_factor)
+                    try: keyboard.press(pynput.keyboard.Key.space); keyboard.release(pynput.keyboard.Key.space)
+                    except Exception as e: print(f"\nERROR typing burst space: {e}")
+                    time.sleep(random.uniform(0.015, 0.06) * typing_speed_factor)
                 type_word(words_to_type[j], keyboard, word_freq, typo_prob, capitalization_error_prob, typing_speed_factor)
             i = burst_end
         if not is_burst: # Single Word
-             if current_word_index < len(words_to_type):
-                 type_word(words_to_type[current_word_index], keyboard, word_freq, typo_prob, capitalization_error_prob, typing_speed_factor)
-                 i += 1
-             else: break
+            if current_word_index < len(words_to_type):
+                type_word(words_to_type[current_word_index], keyboard, word_freq, typo_prob, capitalization_error_prob, typing_speed_factor)
+                i += 1
+            else: break
 
 
 def falsify_google_docs_history(text, word_freq, min_interval=1, max_interval=5, min_break=60, max_break=180,
                                 min_sentences_per_session=3, max_sentences_per_session=7, long_break_prob=0.1,
                                 long_break_min=900, long_break_max=2700, burst_prob=0.5, burst_length_min=2,
                                 burst_length_max=5, typo_prob=0.015, capitalization_error_prob=0.025,
-                                typing_speed_factor=1.0):
+                                typing_speed_factor=1.0, keyboard_override=None):
     """Main simulation loop: paragraphs, sentences, sessions, breaks, estimates."""
     try:
-        keyboard = pynput.keyboard.Controller()
+        keyboard = keyboard_override if keyboard_override else pynput.keyboard.Controller()
     except Exception as e: print(f"\nFATAL ERROR: Keyboard controller init failed: {e}"); sys.exit(1)
 
     paragraphs = text.split("\n")
@@ -372,6 +373,9 @@ def falsify_google_docs_history(text, word_freq, min_interval=1, max_interval=5,
 # --- Main Execution Logic ---
 
 def main():
+    parser = argparse.ArgumentParser(description="DocuSim Google Docs revision history simulator (pynput only)")
+    args = parser.parse_args()
+
     # --- Ensure NLTK Data ---
     ensure_nltk_data()
 
@@ -432,14 +436,22 @@ def main():
     if not word_freq or len(word_freq)<10: print("Word freq loading failed. Exiting."); sys.exit(1)
     print("Frequencies loaded.")
 
+    # --- Backend ---
+    keyboard = pynput.keyboard.Controller()
+
     # --- Run Simulation ---
     try:
         falsify_google_docs_history(text, word_freq, min_interval, max_interval, min_break, max_break,
                                     min_sentences, max_sentences, long_break_prob, long_break_min,
                                     long_break_max, burst_prob, burst_length_min, burst_length_max,
-                                    typo_prob, capitalization_error_prob, typing_speed_factor)
+                                    typo_prob, capitalization_error_prob, typing_speed_factor,
+                                    keyboard_override=keyboard)
     except KeyboardInterrupt: print("\nTyping interrupted by user.")
     except Exception as e: print(f"\nUnexpected error during simulation: {e}"); traceback.print_exc()
+    finally:
+        if driver: 
+            try: driver.quit()
+            except: pass
 
 if __name__ == "__main__":
     main()
